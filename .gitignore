@@ -1,0 +1,14 @@
+# Local database credentials (never commit real local passwords)
+config/db_credentials.php
+
+# Uploaded user files
+uploads/profiles/*
+uploads/loan_docs/*
+!uploads/profiles/.gitkeep
+!uploads/loan_docs/.gitkeep
+!uploads/.htaccess
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/

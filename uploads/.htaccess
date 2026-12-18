@@ -1,0 +1,6 @@
+# Prevent direct web access or script execution inside uploads/
+Require all denied
+
+<IfModule mod_php.c>
+    php_flag engine off
+</IfModule>
