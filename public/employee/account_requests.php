@@ -27,17 +27,40 @@ if (!in_array($statusTab, $allowedTabs, true)) {
 
 $reviewId = isset($_GET['review_id']) ? (int) $_GET['review_id'] : 0;
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['verify_kyc_customer_id'])) {
-    $kycCustId = (int) $_POST['verify_kyc_customer_id'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['notify_kyc_customer_id'])) {
+    $kycCustId = (int) $_POST['notify_kyc_customer_id'];
     $retReqId  = (int) ($_POST['return_review_id'] ?? $reviewId);
     if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
         set_flash('error', 'Your security token expired. Please try again.');
     } else {
-        $kycRes = update_customer_kyc_status((int) $user['user_id'], $kycCustId, 'verified');
-        if ($kycRes['ok']) {
-            set_flash('success', 'Customer KYC status verified.');
+        $nRes = notify_customer_to_upload_kyc((int) $user['user_id'], $kycCustId);
+        if ($nRes['ok']) {
+            set_flash('info', 'Customer has been notified to upload their KYC document.');
         } else {
-            set_flash('error', $kycRes['error'] ?? 'Could not verify KYC.');
+            set_flash('error', $nRes['error'] ?? 'Could not send notification.');
+        }
+    }
+    redirect('employee/account_requests.php?status=' . urlencode($statusTab) . '&review_id=' . $retReqId);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['kyc_customer_id'], $_POST['kyc_decision'])) {
+    $kycCustId   = (int) $_POST['kyc_customer_id'];
+    $kycDecision = trim((string) $_POST['kyc_decision']);
+    $kycReason   = trim((string) ($_POST['kyc_reason'] ?? ''));
+    $retReqId    = (int) ($_POST['return_review_id'] ?? $reviewId);
+
+    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
+        set_flash('error', 'Your security token expired. Please try again.');
+    } elseif ($kycDecision === 'verified' && get_customer_kyc_document_path($kycCustId) === null) {
+        set_flash('error', 'Cannot verify KYC because the customer has not uploaded a KYC document.');
+    } elseif ($kycDecision === 'rejected' && $kycReason === '') {
+        set_flash('error', 'Please enter the document discrepancy reason before rejecting KYC.');
+    } else {
+        $kycRes = update_customer_kyc_status((int) $user['user_id'], $kycCustId, $kycDecision, $kycReason);
+        if ($kycRes['ok']) {
+            set_flash('success', 'Customer KYC marked as ' . ucfirst($kycDecision) . '.');
+        } else {
+            set_flash('error', $kycRes['error'] ?? 'Could not update KYC.');
         }
     }
     redirect('employee/account_requests.php?status=' . urlencode($statusTab) . '&review_id=' . $retReqId);
@@ -128,21 +151,42 @@ require_once __DIR__ . '/../../includes/header.php';
                                     Address: <?= e($app['address']) ?>
                                 </div>
                                 <?php $appKycDoc = get_customer_kyc_document_path((int) $app['customer_id']); ?>
-                                <?php if ($app['kyc_status'] !== 'verified' || $appKycDoc !== null): ?>
-                                    <div style="margin-top: 0.6rem; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-                                        <?php if ($appKycDoc !== null): ?>
-                                            <a href="<?= e(url('kyc_doc.php?customer_id=' . $app['customer_id'])) ?>" target="_blank" class="btn btn-secondary btn-sm">View KYC Doc</a>
-                                        <?php endif; ?>
+                                <div style="margin-top: 0.65rem;">
+                                    <?php if ($appKycDoc === null): ?>
+                                        <span class="text-muted" style="font-size: 0.82rem; display: block; margin-bottom: 0.4rem;">
+                                            No KYC document uploaded yet.
+                                        </span>
                                         <?php if ($app['kyc_status'] !== 'verified'): ?>
                                             <form method="POST" action="<?= e(url('employee/account_requests.php?status=' . urlencode($statusTab))) ?>" style="display: inline;">
                                                 <?= csrf_field() ?>
-                                                <input type="hidden" name="verify_kyc_customer_id" value="<?= e((string) $app['customer_id']) ?>">
+                                                <input type="hidden" name="notify_kyc_customer_id" value="<?= e((string) $app['customer_id']) ?>">
                                                 <input type="hidden" name="return_review_id" value="<?= e((string) $selectedDetail['request_id']) ?>">
-                                                <button type="submit" class="btn btn-primary btn-sm">Verify KYC</button>
+                                                <button type="submit" class="btn btn-secondary btn-sm">Notify Customer to Upload KYC</button>
                                             </form>
                                         <?php endif; ?>
-                                    </div>
-                                <?php endif; ?>
+                                    <?php else: ?>
+                                        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.45rem;">
+                                            <a href="<?= e(url('kyc_doc.php?customer_id=' . $app['customer_id'])) ?>" target="_blank" class="btn btn-secondary btn-sm">View KYC Doc</a>
+                                            <?php if ($app['kyc_status'] !== 'verified'): ?>
+                                                <form method="POST" action="<?= e(url('employee/account_requests.php?status=' . urlencode($statusTab))) ?>" style="display: inline;">
+                                                    <?= csrf_field() ?>
+                                                    <input type="hidden" name="kyc_customer_id" value="<?= e((string) $app['customer_id']) ?>">
+                                                    <input type="hidden" name="return_review_id" value="<?= e((string) $selectedDetail['request_id']) ?>">
+                                                    <button type="submit" name="kyc_decision" value="verified" class="btn btn-success btn-sm">Verify KYC</button>
+                                                </form>
+                                            <?php endif; ?>
+                                        </div>
+                                        <?php if ($app['kyc_status'] !== 'verified'): ?>
+                                            <form method="POST" action="<?= e(url('employee/account_requests.php?status=' . urlencode($statusTab))) ?>" style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="kyc_customer_id" value="<?= e((string) $app['customer_id']) ?>">
+                                                <input type="hidden" name="return_review_id" value="<?= e((string) $selectedDetail['request_id']) ?>">
+                                                <input type="text" name="kyc_reason" class="form-control" style="flex: 1; min-width: 170px; padding: 0.35rem 0.6rem; font-size: 0.82rem;" placeholder="Discrepancy reason..." maxlength="255" required>
+                                                <button type="submit" name="kyc_decision" value="rejected" class="btn btn-danger btn-sm">Reject KYC</button>
+                                            </form>
+                                        <?php endif; ?>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
                     <?php endforeach; ?>

@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif (isset($_POST['upload_kyc_doc'])) {
         $kycRes = upload_customer_kyc_document((int) $user['user_id'], $customerId, $_FILES['kyc_document'] ?? null);
         if ($kycRes['ok']) {
-            set_flash('success', 'KYC document uploaded and your KYC status is now Verified.');
+            set_flash('success', 'KYC document uploaded and is pending bank employee review.');
             redirect('customer/profile.php');
         }
         $errors['kyc_document'] = $kycRes['error'] ?? 'Could not upload KYC document.';

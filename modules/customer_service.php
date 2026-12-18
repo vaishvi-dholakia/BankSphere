@@ -223,11 +223,16 @@ function search_customers_for_staff(string $query = '', string $kycFilter = ''):
  *
  * @return array{ok: bool, error: ?string}
  */
-function update_customer_kyc_status(int $actorUserId, int $customerId, string $newStatus): array
+function update_customer_kyc_status(int $actorUserId, int $customerId, string $newStatus, string $reason = ''): array
 {
     $allowed = ['pending', 'verified', 'rejected'];
     if (!in_array($newStatus, $allowed, true)) {
         return ['ok' => false, 'error' => 'Invalid KYC status selected.'];
+    }
+
+    $reason = trim($reason);
+    if ($newStatus === 'rejected' && $reason !== '' && mb_strlen($reason) > 255) {
+        return ['ok' => false, 'error' => 'Discrepancy reason cannot exceed 255 characters.'];
     }
 
     $pdo = get_db();
@@ -260,11 +265,16 @@ function update_customer_kyc_status(int $actorUserId, int $customerId, string $n
             ':customer_id' => $customerId,
         ]);
 
+        $notifMsg = 'Your customer KYC verification status is now: ' . ucfirst($newStatus) . '.';
+        if ($newStatus === 'rejected' && $reason !== '') {
+            $notifMsg = 'Your KYC document was rejected due to a discrepancy: ' . $reason;
+        }
+
         create_notification(
             $pdo,
             (int) $customer['user_id'],
             'KYC Status Updated',
-            'Your customer KYC verification status is now: ' . ucfirst($newStatus) . '.',
+            $notifMsg,
             'account',
             'customer',
             $customerId
@@ -363,10 +373,37 @@ function upload_customer_kyc_document(int $userId, int $customerId, ?array $uplo
     }
 
     $pdo = get_db();
-    $upd = $pdo->prepare('UPDATE customers SET kyc_status = "verified" WHERE customer_id = :cid AND user_id = :uid');
+    $upd = $pdo->prepare('UPDATE customers SET kyc_status = "pending" WHERE customer_id = :cid AND user_id = :uid');
     $upd->execute([':cid' => $customerId, ':uid' => $userId]);
 
-    log_audit_event($pdo, $userId, 'UPLOAD_KYC_DOCUMENT', 'customer', $customerId, 'Uploaded simulated KYC ID proof; KYC marked verified');
+    log_audit_event($pdo, $userId, 'UPLOAD_KYC_DOCUMENT', 'customer', $customerId, 'Uploaded simulated KYC ID proof (pending review)');
 
+    return ['ok' => true, 'error' => null];
+}
+
+/**
+ * Sends an in-app notification reminding a customer to upload their KYC document.
+ *
+ * @return array{ok: bool, error: ?string}
+ */
+function notify_customer_to_upload_kyc(int $actorUserId, int $customerId): array
+{
+    $customer = get_customer_profile_by_id($customerId);
+    if (!$customer) {
+        return ['ok' => false, 'error' => 'Customer record not found.'];
+    }
+
+    $pdo = get_db();
+    create_notification(
+        $pdo,
+        (int) $customer['user_id'],
+        'KYC Document Required',
+        'Please upload your KYC document from My Profile so we can review and process your account request.',
+        'account',
+        'customer',
+        $customerId
+    );
+
+    log_audit_event($pdo, $actorUserId, 'NOTIFY_KYC_UPLOAD', 'customer', $customerId, 'Sent KYC document upload reminder');
     return ['ok' => true, 'error' => null];
 }
