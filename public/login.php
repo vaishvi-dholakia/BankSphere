@@ -62,7 +62,7 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
             <?php endif; ?>
 
-            <form method="POST" action="<?= e(url('login.php')) ?>" data-validate-form novalidate>
+            <form method="POST" action="<?= e(url('login.php')) ?>" autocomplete="off" data-validate-form novalidate>
                 <?= csrf_field() ?>
                 <?php if ($nextParam !== ''): ?>
                     <input type="hidden" name="next" value="<?= e($nextParam) ?>">
@@ -75,8 +75,8 @@ require_once __DIR__ . '/../includes/header.php';
                            name="email"
                            class="form-control <?= $loginError !== null ? 'is-invalid' : '' ?>"
                            value="<?= e($emailValue) ?>"
-                           placeholder="you@example.com"
-                           autocomplete="email"
+                           placeholder="xyz@gmail.com"
+                           autocomplete="off"
                            required>
                 </div>
 
@@ -87,7 +87,7 @@ require_once __DIR__ . '/../includes/header.php';
                            name="password"
                            class="form-control <?= $loginError !== null ? 'is-invalid' : '' ?>"
                            placeholder="Enter your password"
-                           autocomplete="current-password"
+                           autocomplete="new-password"
                            required>
                 </div>
 

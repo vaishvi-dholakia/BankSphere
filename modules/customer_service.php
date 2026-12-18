@@ -289,3 +289,84 @@ function update_customer_kyc_status(int $actorUserId, int $customerId, string $n
         return ['ok' => false, 'error' => 'Unable to update KYC status right now.'];
     }
 }
+
+/**
+ * Returns the filesystem path of a customer's uploaded KYC document, or null if none exists.
+ */
+function get_customer_kyc_document_path(int $customerId): ?string
+{
+    $kycDir = UPLOAD_PATH . DIRECTORY_SEPARATOR . 'kyc_docs';
+    if (!is_dir($kycDir)) {
+        return null;
+    }
+    foreach (['pdf', 'jpg', 'png'] as $ext) {
+        $candidate = $kycDir . DIRECTORY_SEPARATOR . "kyc_{$customerId}.{$ext}";
+        if (is_file($candidate)) {
+            return $candidate;
+        }
+    }
+    return null;
+}
+
+/**
+ * Validates and saves a customer's simulated KYC ID-proof document (PDF, JPG, PNG up to 5 MB).
+ *
+ * @param array<string, mixed>|null $uploadedFile
+ * @return array{ok: bool, error: ?string}
+ */
+function upload_customer_kyc_document(int $userId, int $customerId, ?array $uploadedFile): array
+{
+    if (!is_array($uploadedFile) || !isset($uploadedFile['error']) || (int) $uploadedFile['error'] === UPLOAD_ERR_NO_FILE) {
+        return ['ok' => false, 'error' => 'Please select a PDF, JPG, or PNG file to upload.'];
+    }
+
+    if ((int) $uploadedFile['error'] !== UPLOAD_ERR_OK) {
+        return ['ok' => false, 'error' => 'KYC document upload failed. Please try again.'];
+    }
+
+    $size = (int) ($uploadedFile['size'] ?? 0);
+    $tmpName = (string) ($uploadedFile['tmp_name'] ?? '');
+    if ($size <= 0 || $size > 5 * 1024 * 1024) {
+        return ['ok' => false, 'error' => 'KYC document must be smaller than 5 MB.'];
+    }
+    if ($tmpName === '' || !is_uploaded_file($tmpName)) {
+        return ['ok' => false, 'error' => 'Invalid uploaded file.'];
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = (string) $finfo->file($tmpName);
+    $allowed = [
+        'application/pdf' => 'pdf',
+        'image/jpeg'      => 'jpg',
+        'image/png'       => 'png',
+    ];
+    if (!isset($allowed[$mime])) {
+        return ['ok' => false, 'error' => 'Only PDF, JPG, or PNG files are allowed.'];
+    }
+
+    $kycDir = UPLOAD_PATH . DIRECTORY_SEPARATOR . 'kyc_docs';
+    if (!is_dir($kycDir)) {
+        mkdir($kycDir, 0755, true);
+    }
+
+    // Remove any previous KYC document for this customer
+    foreach (['pdf', 'jpg', 'png'] as $ext) {
+        $old = $kycDir . DIRECTORY_SEPARATOR . "kyc_{$customerId}.{$ext}";
+        if (is_file($old)) {
+            @unlink($old);
+        }
+    }
+
+    $destPath = $kycDir . DIRECTORY_SEPARATOR . "kyc_{$customerId}." . $allowed[$mime];
+    if (!move_uploaded_file($tmpName, $destPath)) {
+        return ['ok' => false, 'error' => 'Could not save KYC document.'];
+    }
+
+    $pdo = get_db();
+    $upd = $pdo->prepare('UPDATE customers SET kyc_status = "verified" WHERE customer_id = :cid AND user_id = :uid');
+    $upd->execute([':cid' => $customerId, ':uid' => $userId]);
+
+    log_audit_event($pdo, $userId, 'UPLOAD_KYC_DOCUMENT', 'customer', $customerId, 'Uploaded simulated KYC ID proof; KYC marked verified');
+
+    return ['ok' => true, 'error' => null];
+}

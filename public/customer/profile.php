@@ -26,15 +26,21 @@ $formData = [
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $formData = [
-        'full_name' => trim((string) ($_POST['full_name'] ?? '')),
-        'phone'     => trim((string) ($_POST['phone'] ?? '')),
-        'address'   => trim((string) ($_POST['address'] ?? '')),
-    ];
-
     if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
         $errors['general'] = 'Your security token expired. Please submit the form again.';
+    } elseif (isset($_POST['upload_kyc_doc'])) {
+        $kycRes = upload_customer_kyc_document((int) $user['user_id'], $customerId, $_FILES['kyc_document'] ?? null);
+        if ($kycRes['ok']) {
+            set_flash('success', 'KYC document uploaded and your KYC status is now Verified.');
+            redirect('customer/profile.php');
+        }
+        $errors['kyc_document'] = $kycRes['error'] ?? 'Could not upload KYC document.';
     } else {
+        $formData = [
+            'full_name' => trim((string) ($_POST['full_name'] ?? '')),
+            'phone'     => trim((string) ($_POST['phone'] ?? '')),
+            'address'   => trim((string) ($_POST['address'] ?? '')),
+        ];
         $result = update_customer_profile(
             (int) $user['user_id'],
             $customerId,
@@ -50,6 +56,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors = $result['errors'];
     }
 }
+
+$kycDocPath = get_customer_kyc_document_path($customerId);
 
 $kycBadgeClass = match ($profile['kyc_status']) {
     'verified' => 'badge-success',
@@ -198,6 +206,31 @@ require_once __DIR__ . '/../../includes/header.php';
                 <a href="<?= e(url('customer/accounts.php')) ?>" class="btn btn-secondary">View My Accounts</a>
                 <a href="<?= e(url('change_password.php')) ?>" class="btn btn-secondary">Change Password</a>
             </div>
+
+            <hr style="border: none; border-top: 1px solid var(--border-color); margin: 1.5rem 0;">
+
+            <h3 style="font-size: 0.95rem; margin-bottom: 0.5rem;">Simulated KYC Document Upload</h3>
+            <p class="text-muted" style="font-size: 0.85rem;">
+                Upload a simulated ID proof (PDF, JPG, or PNG, max 5 MB) for bank employee KYC verification.
+                <?php if ($kycDocPath !== null): ?>
+                    <br><a href="<?= e(url('kyc_doc.php?customer_id=' . $customerId)) ?>" target="_blank">View Uploaded KYC Document</a>
+                <?php endif; ?>
+            </p>
+            <form method="POST" action="<?= e(url('customer/profile.php')) ?>" enctype="multipart/form-data">
+                <?= csrf_field() ?>
+                <input type="hidden" name="upload_kyc_doc" value="1">
+                <div class="form-group">
+                    <input type="file"
+                           name="kyc_document"
+                           class="form-control <?= isset($errors['kyc_document']) ? 'is-invalid' : '' ?>"
+                           accept="application/pdf,image/jpeg,image/png"
+                           required>
+                    <?php if (isset($errors['kyc_document'])): ?>
+                        <span class="form-error"><?= e($errors['kyc_document']) ?></span>
+                    <?php endif; ?>
+                </div>
+                <button type="submit" class="btn btn-secondary btn-sm">Upload KYC Document</button>
+            </form>
         </div>
     </div>
 </div>
