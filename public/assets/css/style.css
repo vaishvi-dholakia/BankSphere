@@ -980,6 +980,66 @@ p {
     transition: width 0.25s ease;
 }
 
+/* ---------- Full-Bleed Navy Hero + Overlapping Feature Strip (Home) ---------- */
+.hero-fullbleed {
+    background: linear-gradient(135deg, #0A1D30 0%, #0F2942 52%, #1E5B94 100%);
+    color: #FFFFFF;
+    padding: 4.25rem 0 6.25rem;
+    margin-top: -2rem;
+}
+
+.hero-fullbleed-inner {
+    max-width: 740px;
+    margin: 0 auto;
+    text-align: center;
+}
+
+.hero-fullbleed h1 {
+    color: #FFFFFF;
+    font-size: 2.5rem;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    margin-bottom: 1rem;
+}
+
+.hero-fullbleed p {
+    color: #CBD5E1;
+    font-size: 1.06rem;
+    line-height: 1.65;
+    margin-bottom: 1.75rem;
+}
+
+.hero-fullbleed .hero-actions {
+    justify-content: center;
+}
+
+.hero-overlap-grid {
+    margin-top: -3.5rem;
+    position: relative;
+    z-index: 5;
+}
+
+.hero-overlap-grid .card {
+    box-shadow: var(--shadow-md);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.hero-overlap-grid .card:hover {
+    transform: translateY(-3px);
+}
+
+.feature-icon-box {
+    width: 42px;
+    height: 42px;
+    border-radius: var(--radius-sm);
+    background-color: var(--accent-100);
+    color: var(--accent-600);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 0.85rem;
+}
+
 /* ---------- Tabs, Filter Bars & Profile Avatar ---------- */
 .tabs-bar {
     display: flex;

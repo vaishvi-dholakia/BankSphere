@@ -67,7 +67,12 @@ $flashes = get_flashes();
     <header class="public-header">
         <div class="container public-nav">
             <a href="<?= e(url('index.php')) ?>" class="public-brand">
-                <span class="brand-mark" aria-hidden="true">BS</span>
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="9.5" stroke="#0F2942" stroke-width="1.6"/>
+                    <ellipse cx="12" cy="12" rx="4.2" ry="9.5" stroke="#0F2942" stroke-width="1.4"/>
+                    <path d="M2.5 12h19" stroke="#0F2942" stroke-width="1.4"/>
+                    <path d="M16.5 11.5L21 13.2v3.3c0 2.5-1.9 4.5-4.5 5.2-2.6-.7-4.5-2.7-4.5-5.2v-3.3l4.5-1.7z" fill="#1E5B94" stroke="#FFFFFF" stroke-width="1.1"/>
+                </svg>
                 <span>
                     <strong><?= e(APP_NAME) ?></strong>
                     <small><?= e(APP_TAGLINE) ?></small>
