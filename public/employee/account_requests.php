@@ -130,7 +130,13 @@ require_once __DIR__ . '/../../includes/header.php';
         <div class="card-body">
             <div class="grid-2">
                 <div>
-                    <h3 style="font-size: 0.95rem; margin-bottom: 0.6rem;">Applicant KYC &amp; Profile Details</h3>
+                    <h3 style="font-size: 0.98rem; margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <span class="badge badge-info">Step 1</span>
+                        <span>KYC Verification</span>
+                    </h3>
+                    <p class="text-muted" style="font-size: 0.84rem; margin-bottom: 0.75rem;">
+                        Inspect the applicant's uploaded ID proof and verify or reject their KYC.
+                    </p>
                     <?php foreach ($selectedDetail['applicants'] as $app): ?>
                         <?php
                         $kycBadge = match ($app['kyc_status']) {
@@ -193,7 +199,13 @@ require_once __DIR__ . '/../../includes/header.php';
                 </div>
 
                 <div>
-                    <h3 style="font-size: 0.95rem; margin-bottom: 0.6rem;">Application &amp; Decision</h3>
+                    <h3 style="font-size: 0.98rem; margin-bottom: 0.25rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <span class="badge badge-warning">Step 2</span>
+                        <span>Account-Opening Decision</span>
+                    </h3>
+                    <p class="text-muted" style="font-size: 0.84rem; margin-bottom: 0.75rem;">
+                        Once KYC is verified, approve to generate the account number or reject the application.
+                    </p>
                     <p class="text-muted" style="font-size: 0.9rem;">
                         <strong>Purpose:</strong> <?= e($selectedDetail['purpose'] ?: '—') ?><br>
                         <strong>Submitted:</strong> <?= e(format_datetime($selectedDetail['created_at'])) ?>
