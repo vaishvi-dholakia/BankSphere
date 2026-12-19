@@ -5,8 +5,8 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../includes/auth_guard.php';
-require_once __DIR__ . '/../../modules/loan_service.php';
+require_once __DIR__ . '/../includes/auth_guard.php';
+require_once __DIR__ . '/../modules/loan_service.php';
 
 $user = require_login();
 $loanId = isset($_GET['loan_id']) ? (int) $_GET['loan_id'] : 0;
